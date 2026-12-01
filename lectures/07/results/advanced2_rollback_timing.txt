@@ -1,0 +1,21 @@
+=== Terraform plan ===
+real	0m17.866s
+user	0m5.846s
+sys	0m1.149s
+
+=== Terraform apply ===
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.[0m
+real	0m12.634s
+user	0m4.281s
+sys	0m0.854s
+
+=== AWS CLI direct update ===
+{
+    "Alias": "live",
+    "Version": "2",
+    "Routing": null
+}
+
+real	0m1.871s
+user	0m0.710s
+sys	0m0.183s
