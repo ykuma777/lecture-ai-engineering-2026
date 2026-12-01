@@ -100,7 +100,7 @@ REPORT Duration: 6568.85 ms, Billed Duration: 6907 ms, Memory Size: 128 MB, Max 
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：実装
+- どこまで進んだか：発展1
 - やったこと：AWS上にチャットアプリを構築し、動作・認証・構成・月額推論費用を確認した。
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
 
@@ -209,11 +209,110 @@ REPORT Duration: 6568.85 ms, Billed Duration: 6907 ms, Memory Size: 128 MB, Max 
 <!-- 発展1 まで進んだら書きます。API キーは書きません。 -->
 
 - 接続先と、使ったモデル：
+  Google Gemini API（gemini-3.5-flash-lite）。
 - API の仕様（認証・リクエストとレスポンスの形）：
+
+  | 項目 | Bedrock | Gemini API |
+  |---|---|---|
+  | 認証 | AWS IAM | x-goog-api-key |
+  | 呼び出し | boto3 | HTTPS POST |
+  | 会話履歴 | messages | contents |
+  | AIのrole | assistant | model |
+  | 発言本文 | content | parts |
+  | 出力上限 | maxTokens | maxOutputTokens |
+  | 回答本文 | output.message.content[0].text | candidates[0].content.parts[0].text |
+  | 使用量 | usage | usageMetadata |
+  | 終了理由 | stopReason | finishReason |
+
+  Gemini APIの呼び出しにはPython標準ライブラリの
+  urllib.requestを使用した。
+  会話履歴はGeminiに送るときだけassistantをmodelに変換した。
+  画面への返却形式は従来と同じものを維持した。
+
 - API キーの渡し方：
+  - Codespacesの環境変数からAWS Secrets Managerに登録した。
+  - TerraformではシークレットのARNだけを参照した。
+  - LambdaのIAM権限を対象シークレットのGetSecretValueに限定した。
+  - Lambdaの実行環境でAPIキーを取得し、グローバル変数に保持して再利用する実装とした。
+  - APIキーそのものはソースコード、Terraform変数、ログに記載しない構成とした。
+
 - 観測した失敗と、その原因・修正の根拠：
+  今回の直接接続とAWS Lambda経由の動作確認では、
+  API接続や認証の失敗は観測されなかった。
+  HTTPエラーのステータスコードをログに記録する処理を実装した。
+  実際のエラー発生時の動作は未検証である。
+
 - 動作の結果（Lambda のログなど）：
+
+  Plan: 1 to add, 1 to change, 0 to destroy.
+
+  Apply complete! Resources: 1 added, 1 changed, 0 destroyed.
+
+  IAMポリシーの追加とLambdaの更新を確認した。
+
+  | 評価項目 | Codespaces直接実行 | Lambda経由 |
+  |---|---|---|
+  | モデル | gemini-3.5-flash-lite | gemini-3.5-flash-lite |
+  | 入力トークン | 9 | 9 |
+  | 出力トークン | 70 | 74 |
+  | 合計トークン | 79 | 83 |
+  | 終了理由 | STOP | STOP |
+  | Lambda実行時間(ms) | - | 3234.13 |
+  | 最大メモリ(MB) | - | 91 |
+
+  桃太郎の話を3行で説明する質問に正常に回答した。
+  続けて登場した動物を質問すると、犬、猿、キジと回答した。
+  会話履歴を利用した回答も確認できた。
+
+  Secrets ManagerからAPIキーを取得したことをログで確認した。
+
+  AIツールを使ってAPI仕様の整理、Pythonコードの変更、
+  Terraform設定の変更、ログ分析を行った。
+  AWSへの適用前にplanの差分を読み、実際に画面を操作して
+  回答と会話履歴の動作を自分で確認した。
+
+  詳細はresults/advanced1_plan.txt、
+  advanced1_gemini.txt、advanced1_code.diffに記録した。
+
 - 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：
+
+  git restoreでindex.pyとlambda.tfを元に戻した。
+  terraform.tfvarsのmodel_idもNova Liteに戻した。
+
+  Plan: 0 to add, 1 to change, 1 to destroy.
+
+  Apply complete! Resources: 0 added, 1 changed, 1 destroyed.
+
+  Using model: us.amazon.nova-lite-v1:0
+
+  Gemini用IAMポリシーの削除とLambdaの復元を確認した。
+  復元後に同じ質問を送信して動作を確認した。
+
+  | 評価項目 | Gemini | 復元後のNova Lite |
+  |---|---|---|
+  | 入力トークン | 9 | 11 |
+  | 出力トークン | 74 | 82 |
+  | 合計トークン | 83 | 93 |
+  | Lambda実行時間(ms) | 3234.13 | 3521.85 |
+  | 課金対象時間(ms) | 3591 | 3857 |
+  | 最大メモリ(MB) | 91 | 90 |
+  | 終了理由 | STOP | end_turn |
+
+  今回はGeminiの方が桃太郎の原話に忠実な回答だった。
+  ただし各モデル1回の比較であり、性能の優劣は断定できない。
+  モデルの変更では速度や費用だけでなく、
+  回答内容の品質も評価する必要があると感じた。
+
+  復元後にterraform planを再実行した結果：
+
+  No changes. Your infrastructure matches the configuration.
+
+  Terraformの管理対象について基礎課題終了時の構成に戻った。
+  Secrets Managerのシークレットは最後に別途削除する。
+
+  詳細はresults/advanced1_restore_plan.txt、
+  advanced1_restore.txtに記録した。
+
 
 ### 発展2 の記録
 
