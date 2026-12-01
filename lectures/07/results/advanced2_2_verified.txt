@@ -1,0 +1,12 @@
+Version 1
+Warm count: 23
+Mean: 851.18 ms
+Min: 530.13 ms
+Max: 2148.19 ms
+
+Version 3
+Warm count: 4
+Mean: 543.1 ms
+Min: 406.26 ms
+Max: 644.42 ms
+
