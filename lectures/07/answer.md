@@ -457,16 +457,288 @@ REPORT Duration: 6568.85 ms, Billed Duration: 6907 ms, Memory Size: 128 MB, Max 
   自分で行った。
 
 - 2-2 使った AI と、指示（貼り付け）：
+
+  使用したAI：
+  Gemini CLI v0.71.1
+  主にgemini-3.5-flash-liteを使用した。
+  approval-modeはdefaultとし、自動承認は使用しなかった。
+
+  AIに与えた主な指示：
+
+  - 第7回宿題の発展2-1と発展2-2を読み、
+    LambdaのBlue/Greenデプロイを実施する。
+  - BlueはVersion 1、Nova Lite、maxTokens=512。
+  - GreenはNova Lite、maxTokens=16とする。
+  - stable_version=1、canary_weight=0.1とする。
+  - 実行エラー0件、平均実行時間がBlueの2倍以下、
+    回答品質が正常、途中終了なしを判断基準とする。
+  - stopReasonがmax_tokensでないことを確認する。
+  - Greenの観測件数は3件以上とする。
+  - デプロイ前、評価後、切り戻し適用前の
+    3か所で必ず人間の承認を求める。
+  - 承認した保存済みplanのみapplyする。
+  - 自動承認、destroy、state操作、AWS CLIによる
+    直接的な構成変更は禁止する。
+  - 秘密情報の取得・表示・外部送信を禁止する。
+  - 意図しない変更、commit、pushは禁止する。
+  - 想定外のエラーが発生した場合は停止して報告する。
+  - 日本語で作業内容と結果を報告する。
+
+  実際に与えた初回指示全文：
+
+  ```text
+  # 発展2-2：Gemini CLIへの初回指示
+
+  AIエンジニアリング実践講座の第7回宿題「発展2-2」を実施します。
+
+  lectures/07/problem.md の発展2-1と発展2-2を読み、教材に従って、simplechatのLambdaをエイリアスliveの重み付けでBlue/Greenデプロイする作業を行ってください。
+
+  作業ディレクトリ：
+  /workspaces/lecture-ai-engineering-2026/simplechat/terraform
+
+  現在の状態：
+  - Gitブランチはlec07
+  - Blueはバージョン1、Nova Lite、maxTokens=512
+  - 最新バージョンは2、Nova Micro
+  - エイリアスliveはバージョン1を100%参照
+  - 発展2-1は完了済み
+  - TerraformとAWSの構成は一致している
+
+  今回のGreenの変更：
+  - terraform.tfvarsのmodel_idをus.amazon.nova-lite-v1:0にする
+  - simplechat/lambda/index.pyのmaxTokensを512から16に変更する
+  - stable_versionは1とする
+  - canary_weightは0.1とする
+  - その他のモデル設定やコードは変更しない
+
+  判断基準：
+  - 実行エラーが0件
+  - コールドスタートを除外したGreenの平均実行時間がBlueの2倍以下
+  - 回答が質問に沿っている
+  - 回答が途中で切れていない
+  - stopReasonがmax_tokensでない
+  - Greenの観測件数が3件以上
+  - 件数が不足する場合は30回の追加呼び出しを行う
+
+  以下のルールを必ず守ってください。
+
+  1. 次の3か所で必ず作業を止め、日本語で報告してください。私が「承認」と書くまで先に進んではいけません。
+
+  承認①：Greenをデプロイするterraform applyの前。
+  実行先のAWSアカウントが想定どおりであるか、planの件数、変更対象リソース、削除や置き換えの有無を報告してください。
+
+  承認②：カナリアデプロイの評価後。
+  各バージョンの呼び出し回数、エラー件数、平均実行時間、終了理由、回答内容を表にまとめてください。判断基準に照らし、全面切り替えか切り戻しかを理由とともに提案してください。
+
+  承認③：全面切り替えまたは切り戻しのterraform applyの前。
+  planの内容を報告し、承認を待ってください。
+
+  2. terraform applyには私が承認した保存済みplanファイルだけを渡してください。-auto-approveは禁止します。
+
+  3. terraform destroy、terraform state関連コマンド、force-unlock、AWS CLIによる直接的な構成変更は禁止します。
+
+  4. 変更可能なファイルはterraform.tfvarsとsimplechat/lambda/index.pyだけです。answer.mdや他のファイルは変更しないでください。
+
+  5. AWSアカウントID、メールアドレス、APIキー、認証トークンなどの秘密情報を報告に含めないでください。認証情報や秘密情報の取得・表示・外部送信は行わないでください。
+
+  6. 想定外の結果やエラーが発生した場合は、勝手に修正せず、作業を止めて報告してください。
+
+  7. カナリアの評価では、HTTPステータスとLambdaのFunctionErrorだけでなく、BedrockのstopReasonと実際の回答本文も確認してください。
+
+  8. Gitのcommitやpushは行わないでください。
+
+  9. コマンド実行やファイル変更の許可を求める際は、自動承認を使用しないでください。
+
+  まず現在の構成を確認し、Greenの変更とterraform planの作成まで行ってください。
+
+  承認①の報告をした時点で必ず停止してください。
+  ```
+
 - 2-2 ① デプロイの報告と、自分の判断：
+
+  AIはindex.pyのmaxTokensを512から16に変更し、
+  terraform.tfvarsのモデルをNova Liteに変更した。
+  stable_version=1、canary_weight=0.1とした。
+
+  Plan: 0 to add, 2 to change, 0 to destroy.
+
+  Lambda本体とエイリアスだけが変更対象であった。
+  AIはapplyの前に停止して承認を求めた。
+  保存済みplanの実物をマスキングして表示させ、
+  報告内容と一致することを確認して承認した。
+
+  apply後、Version 3が発行された。
+  BlueはVersion 1、GreenはVersion 3とした。
+
 - 2-2 ② カナリアの状況の報告と、自分の判断：
+
+  AIはエイリアスliveにHelloを30回送信した。
+
+  | 項目 | Blue | Green |
+  |---|---|---|
+  | バージョン | 1 | 3 |
+  | モデル | Nova Lite | Nova Lite |
+  | maxTokens | 512 | 16 |
+  | 設定割合 | 90% | 10% |
+  | 呼び出し回数 | 25 | 5 |
+  | 実測割合 | 83.33% | 16.67% |
+  | Cold start（AI報告） | 2 | 1 |
+  | Warmの集計件数（AI報告） | 23 | 4 |
+  | 平均実行時間（AI再報告、ms） | 約780 | 約483 |
+  | ログ上のエラー（AI報告） | 0 | 0 |
+  | 終了理由（AI報告） | end_turn | max_tokens |
+  | 回答品質 | 正常 | 途中終了 |
+
+  AIはGreenの5件すべてがmax_tokensで終了し、
+  回答品質の基準に違反していると報告した。
+
+  AIの最初の平均実行時間の報告は
+  Blue約750ms、Green約510msであったが、
+  再確認により約780ms、約483msに修正された。
+
+  30回の呼び出しではレスポンスを保存していなかったため、
+  FunctionErrorやアプリのstatusCodeを全件直接確認できていない。
+  また、API Gateway経由のHTTPステータスは未確認である。
+
+  回答の途中終了があるため、
+  AIの切り戻し提案を妥当と判断して承認した。
+
 - 2-2 ③ 切り替えの報告と、自分の判断：
+
+  AIはcanary_weightを0.1から0に変更した。
+  stable_version=1を維持した。
+
+  Plan: 0 to add, 1 to change, 0 to destroy.
+
+  Lambda本体を変更せず、
+  エイリアスのrouting_configだけを削除するplanだった。
+  planの内容を確認し、切り戻しを承認した。
+
+  切り戻し後の確認結果：
+
+  - エイリアスlive：Version 1を100%参照
+  - Lambda最新バージョン：3
+  - Lambda StatusCode：200
+  - アプリのstatusCode：200
+  - ExecutedVersion：1
+  - FunctionError：なし
+  - stopReason：end_turn
+  - 入力トークン：1
+  - 出力トークン：55
+  - 回答の途中終了：なし
+
+  No changes. Your infrastructure matches the configuration.
+
+  以上より、安定版への切り戻しと動作確認に成功した。
+  実験用コードの差分を保存した後、
+  ローカルのmaxTokensは512に復元した。
+  復元したコードの再デプロイは行わなかった。
+
 - 2-2 AI の誤り・ルールに反した動き、自分で行った 2-1 との違い：
+
+  AIは3段階の承認ルールに従って作業を進めた。
+  Greenの回答品質低下を検出し、
+  自ら切り戻しを提案した点は適切だった。
+
+  一方、以下の問題が発生した。
+
+  1. terraform outputを引数なしで実行しようとした。
+  2. terraform.tfvars全体を読み込んだ。
+  3. 作業ディレクトリと相対パスを間違えた。
+  4. 無料枠の入力トークン制限で作業が中断した。
+  5. 平均実行時間の報告値が再確認によって変化した。
+  6. 30回の呼び出しでレスポンスを破棄したため、
+     FunctionErrorとアプリのstatusCodeを直接検証できなかった。
+  7. マスキングを指示した後も、未加工のterraform planを
+     提案したため、人間が具体的なコマンドを指示した。
+  8. 最終動作確認で回答を200バイトに切り詰めようとしたため、
+     全文を取得するよう修正させた。
+  9. 日本語での報告を指示したが、一部英語での説明があった。
+  10. 最終報告の生成中にIncomplete JSON segmentの
+      APIエラーが発生した。
+  11. CodespacesとのIDE連携に失敗し、CLI単体で実施した。
+
+  Gemini CLI終了時のセッション統計：
+
+  | 項目 | 結果 |
+  |---|---|
+  | セッション全体 | 34分35秒 |
+  | エージェント稼働時間 | 19分29秒 |
+  | API処理時間 | 2分45秒 |
+  | ツール処理時間 | 16分44秒 |
+  | ツール呼び出し | 35回 |
+  | 成功扱い | 30回 |
+  | 失敗扱い | 5回 |
+  | ツール成功率 | 85.7% |
+  | ユーザー承認率 | 88.2% |
+  | Flash Liteリクエスト | 47回 |
+  | 入力トークン | 1856831 |
+  | キャッシュ読み取り | 1700952 |
+  | 出力トークン | 5485 |
+
+  失敗扱いには人間による拒否操作が含まれる可能性がある。
+
+  2-1では人間がコマンドを実行して各段階を確認した。
+  2-2ではAIがコード変更、plan作成、apply、ログ分析、
+  切り戻しの提案を担当した。
+
+  AIによって作業を自動化できる一方で、
+  指示の遵守、秘密情報の扱い、集計の正確性、
+  実行コマンドの安全性には人間の監督が必要だった。
+
+  AIの報告だけで判断せず、実際のplanとログを
+  確認することが重要だと理解した。
+
 
 ## 片付け
 
 <!-- 宿題まで書き終え、もう AWS を使わないと決めたときに片付けて、この欄を書いて push します。
      期限を過ぎても発展を続ける場合は「後で行う」を選んで予定の時期を書き、片付けたらこの欄を書き直して push します。 -->
 
-- 片付けの状況：済 / 後で行う（予定の時期：　　）
+- 片付けの状況：済（2026年12月1日）
 - `terraform destroy` の最後の行：
-- state 用のバケットの削除（`delete-state-bucket.sh` の最後の行。バケット名に含まれるアカウント ID は伏せます）：
+  保存済みのdestroy planをterraform applyで実行した。
+  `Apply complete! Resources: 0 added, 0 changed, 37 destroyed.`
+- state 用のバケットの削除：
+  `バケット simplechat-tfstate-<ACCOUNT_ID>-us-east-1 を削除しました。`
+  Versions 45件、DeleteMarkers 29件を削除した。
+- Terraform state listが空であることを確認した。
+- 発展1で作成したSecrets Managerのシークレットも削除した。
+  ResourceNotFoundExceptionにより削除完了を確認した。
+
+### 発展2-2 補足：AIの報告値の独立検証
+
+保存したCloudWatch LogsをPythonで集計し、
+AIの報告値を独立に検証した。
+
+| 評価項目 | Blue | Green |
+|---|---|---|
+| Warm状態の件数 | 23 | 4 |
+| AI初回報告(ms) | 約750 | 約510 |
+| AI再報告(ms) | 約780 | 約483 |
+| Pythonによる平均値(ms) | 851.18 | 543.10 |
+| 最短実行時間(ms) | 530.13 | 406.26 |
+| 最長実行時間(ms) | 2148.19 | 644.42 |
+| AI再報告の誤差 | -8.36% | -11.07% |
+
+AIに再確認を求めても平均実行時間は正確ではなかった。
+
+一方、Greenのmax_tokensによる終了が5件中5件
+であったことは、保存ログの独立集計でも確認できた。
+
+したがって、回答品質の問題を理由とした
+AIの切り戻し判断そのものは妥当であった。
+
+AIに直接数値を集計させるより、
+Pythonなどで集計処理を実装・実行させる方が、
+正確性と再現性を確保しやすいと考えた。
+
+独立検証の結果はresults/advanced2_2_verified.txt
+に保存した。
+
+
+独立検証の比較条件について：
+保存ログにはカナリア30回と切り戻し後の確認1回が含まれる。
+切り戻し後の1回はコールドスタートであり、
+Warmのみの比較ではBlue 23件、Green 4件となる。
+ただし、AIの報告値は概算値であるため、誤差率も概算である。
